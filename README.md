@@ -5,6 +5,8 @@ Eski bir gök atlasının sayfalarında geçen fizik oyunu: küçük bir sonday�
 
 Kütüphane ve derleme adımı yok: yalnızca HTML, CSS, JavaScript ve Canvas.
 
+**Oyna:** <https://melihturker.github.io/yorunge/>
+
 ## Nasıl oynanır?
 
 - **Bas, geriye çek, bırak.** Sapan gibi: sonda çektiğin yönün tersine gider, ne kadar çekersen o kadar hızlı kalkar.
