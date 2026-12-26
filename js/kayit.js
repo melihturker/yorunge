@@ -1,15 +1,19 @@
-// kayit.js — Hangi bölümün en az kaç atışta bitirildiğini tarayıcıda saklar.
+// kayit.js — Hangi bölümün en az kaç atışta bitirildiğini ve mektuplarının toplanıp toplanmadığını
+// tarayıcıda saklar.
 //
 // localStorage yalnızca YAZI saklayan küçük bir sözlüktür. Nesneyi JSON.stringify ile yazıya
 // çevirir, okurken JSON.parse ile geri alırız (Python: json.dumps ve json.loads).
 
 const ANAHTAR = "yorunge-ilerleme";
+// Mektuplar sonradan eklendi. Ayrı anahtarda duruyorlar ki eski kayıtların biçimi değişmesin.
+const MEKTUP_ANAHTARI = "yorunge-mektuplar";
 
 export class Kayit {
   // depo: normalde localStorage. Testler, gerçek ilerlemeni bozmamak için sahte bir depo verir.
   constructor(depo) {
     this.depo = depo;
     this.enIyiler = this.#oku(); // { "ilk-mektup": 1, ... }
+    this.mektuplular = this.#mektuplariOku(); // mektupları tamamlanan bölümlerin id'leri: Set
   }
 
   enIyi(id) {
@@ -17,10 +21,13 @@ export class Kayit {
   }
 
   // Bölüm bitince çağrılır. Eski sonuç daha iyiyse ona dokunmaz.
-  bitti(id, atis) {
+  // Yıldız ve mektuplar ayrı turlarda kazanılabilir: alınmış mektup sonradan geri gitmez.
+  bitti(id, atis, mektuplarTamam = false) {
     this.enIyiler[id] = Math.min(atis, this.enIyi(id) ?? Infinity);
+    if (mektuplarTamam) this.mektuplular.add(id);
     try {
       this.depo.setItem(ANAHTAR, JSON.stringify(this.enIyiler));
+      this.depo.setItem(MEKTUP_ANAHTARI, JSON.stringify([...this.mektuplular])); // JSON'da Set yok, dizi var
     } catch {
       // Gizli sekmede kapalı olabilir: ilerleme sayfa kapanana kadar bellekte kalır.
     }
@@ -38,6 +45,15 @@ export class Kayit {
       // okunamadı: boş ilerlemeyle başla
     }
     return temiz;
+  }
+
+  #mektuplariOku() {
+    try {
+      const veri = JSON.parse(this.depo.getItem(MEKTUP_ANAHTARI));
+      return new Set(Array.isArray(veri) ? veri.filter((id) => typeof id === "string") : []);
+    } catch {
+      return new Set();
+    }
   }
 }
 

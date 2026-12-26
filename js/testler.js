@@ -5,8 +5,8 @@ import { Cizer } from "./cizim.js";
 import { enGenisYer, tara } from "./cozucu.js";
 import { Kayit } from "./kayit.js";
 import {
-  ADIM, EN_COK_ADIM, EN_YAKIN, GUC_ALTI, GUC_USTU, HARITA, ONIZLEME_ADIMI, Oyun, SONDA_R, Ucus,
-  cekenler, degmeAni, gezegenleriIlerlet, gezegenlerSonra, ivmeYaz, nisanYap, uzunluk, verletAdimi, yildiz, yolHesapla,
+  ADIM, EN_COK_ADIM, EN_YAKIN, GUC_ALTI, GUC_USTU, HARITA, MEKTUP_R, ONIZLEME_ADIMI, Oyun, SONDA_R, Ucus,
+  cekenler, degmeAni, gezegenleriIlerlet, gezegenlerSonra, hepsiAlindi, ivmeYaz, nisanYap, uzunluk, verletAdimi, yildiz, yolHesapla,
 } from "./mantik.js";
 
 const testler = [];
@@ -276,10 +276,10 @@ test("Yıldızlar atış sayısına göre verilir", () => {
 
 // ---------- Kayıt ----------
 
-const sahteDepo = (ilk = null) => ({
-  yazi: ilk,
-  getItem() { return this.yazi; },
-  setItem(_, yazi) { this.yazi = yazi; },
+const sahteDepo = (ilerleme = null, mektuplar = null) => ({
+  veri: { "yorunge-ilerleme": ilerleme, "yorunge-mektuplar": mektuplar },
+  getItem(anahtar) { return this.veri[anahtar] ?? null; },
+  setItem(anahtar, yazi) { this.veri[anahtar] = yazi; },
 });
 
 test("Kayıt en iyi sonucu saklar, bozuk kaydı atlar", () => {
@@ -292,6 +292,50 @@ test("Kayıt en iyi sonucu saklar, bozuk kaydı atlar", () => {
   esit(new Kayit(sahteDepo("{bozuk")).enIyi("a"), null);
   esit(new Kayit(sahteDepo('{"a":-1,"b":"x","c":2}')).enIyi("c"), 2);
   new Kayit(null).bitti("a", 1); // depo kapalı: hata vermemeli
+});
+
+test("Toplanan mektup kaydedilir ve sonradan kaybolmaz", () => {
+  const depo = sahteDepo('{"a":2}'); // mektuplardan önceki sürümün kaydı
+  const kayit = new Kayit(depo);
+  esit([kayit.enIyi("a"), kayit.mektuplular.has("a")], [2, false], "eski kayıt:");
+  kayit.bitti("a", 5, true);
+  kayit.bitti("a", 1, false);
+  const yeni = new Kayit(depo);
+  esit([yeni.enIyi("a"), yeni.mektuplular.has("a")], [1, true]);
+  for (const bozuk of ["{bozuk", '{"a":1}', "7", "null"]) esit(new Kayit(sahteDepo(null, bozuk)).mektuplular.size, 0, bozuk);
+});
+
+// ---------- Mektuplar ----------
+
+test("Mektup üzerinden geçince alınır ve sondanın yolunu değiştirmez", () => {
+  const gezegenler = [DONEN];
+  const nisan = { x: 60, y: 0 };
+  const mektupsuz = yolHesapla(bolumYap({ gezegenler }), nisan);
+  esit([mektupsuz.ucus.alinan.size, hepsiAlindi(mektupsuz.ucus)], [0, true], "mektupsuz bölüm:");
+
+  const yolda = mektupsuz.noktalar[60];
+  const uzakta = { x: yolda.x, y: yolda.y - MEKTUP_R - SONDA_R - 10 };
+  const { ucus, noktalar } = yolHesapla(bolumYap({ gezegenler, mektuplar: [uzakta, yolda] }), nisan);
+  esit(noktalar, mektupsuz.noktalar, "yol:");
+  esit([[...ucus.alinan], hepsiAlindi(ucus)], [[1], false]);
+});
+
+test("Gezegenin arkasındaki mektup alınmaz", () => {
+  const engel = { ad: "Engel", x: 500, y: 500, r: 20, cekim: 0 };
+  const { ucus } = yolHesapla(bolumYap({ gezegenler: [engel], mektuplar: [{ x: 560, y: 500 }] }), { x: 100, y: 0 });
+  esit([ucus.durum, ucus.alinan.size], ["carpti", 0]);
+});
+
+test("Mektuplar her atışta yerine döner, varınca sayılır", () => {
+  const oyun = new Oyun(bolumYap({ mektuplar: [{ x: 300, y: 500 }, { x: 600, y: 500 }] }));
+  oyun.firlat({ x: 60, y: 0 });
+  while (oyun.ucus.alinan.size < 1) oyun.adim();
+  oyun.vazgec();
+  esit(oyun.sonUcus.alinan.size, 1);
+  oyun.firlat({ x: 60, y: 0 });
+  esit(oyun.ucus.alinan.size, 0, "yeni atış:");
+  while (oyun.ucus) oyun.adim();
+  esit([oyun.kazandi, hepsiAlindi(oyun.sonUcus)], [true, true]);
 });
 
 // ---------- Bölümler ----------
@@ -308,6 +352,22 @@ test("Bölümlerin verisi düzgün", () => {
     hepsi.forEach((a, i) => hepsi.slice(i + 1).forEach((b) => {
       dogrula(uzunluk(a.x - b.x, a.y - b.y) > a.r + b.r, `${ad}: ${a.ad} ile ${b.ad} iç içe`);
     }));
+  }
+});
+
+test("Mektuplar boşlukta durur, hiçbir gezegen üstlerinden geçmez", () => {
+  for (const bolum of BOLUMLER) {
+    const gezegenler = cekenler(bolum);
+    for (let adim = 0; adim <= EN_COK_ADIM; adim++) {
+      for (const m of bolum.mektuplar ?? []) {
+        for (const d of [bolum.hedef, ...gezegenler]) {
+          dogrula(uzunluk(m.x - d.x, m.y - d.y) > d.r + MEKTUP_R, `${bolum.ad}: (${m.x}, ${m.y}) mektubu ${d.ad} ile iç içe`);
+        }
+        dogrula(Math.min(m.x, m.y) > MEKTUP_R && Math.max(m.x, m.y) < HARITA - MEKTUP_R, `${bolum.ad}: mektup taşıyor`);
+      }
+      if (!gezegenler.some((g) => g.tur)) break; // hiçbir şey kıpırdamıyor: bir kez bakmak yeter
+      gezegenleriIlerlet(gezegenler);
+    }
   }
 });
 
@@ -340,7 +400,7 @@ test("En geniş yer doğru bulunur", () => {
 const EN_AZ_PAY = 2; // nişan her yöne en az 2 birim kayabilmeli
 BOLUMLER.forEach((bolum, i) => {
   test(`Çözücü: ${i + 1}. ${bolum.ad} çözülüyor ve iğne deliği değil`, () => {
-    const { oran, pay, nisan } = tara(bolum);
+    const { oran, pay, nisan, mektuplu } = tara(bolum);
     dogrula(pay >= EN_AZ_PAY, `pay ${pay}, isabet %${(oran * 100).toFixed(2)}`);
     // Bulunan atışı oyunun kendisinde de dene.
     const oyun = new Oyun(bolum);
@@ -358,7 +418,14 @@ BOLUMLER.forEach((bolum, i) => {
       const donmus = { ...bolum, gezegenler: bolum.gezegenler.map((g) => ({ ...g, tur: undefined })) };
       dogrula(yolHesapla(donmus, nisan).ucus.durum !== "hedef", "gezegenler dursa da aynı atış tutuyor");
     }
-    return `isabet %${(oran * 100).toFixed(1)}, pay ${pay}, örnek ${nisan.x}, ${nisan.y}`;
+    let not = `isabet %${(oran * 100).toFixed(1)}, pay ${pay}, örnek ${nisan.x}, ${nisan.y}`;
+    // Mektuplar isteğe bağlı bir ek bulmaca: toplanabilmeli, ama en kolay atışla kendiliğinden gelmemeli.
+    if (bolum.mektuplar) {
+      dogrula(mektuplu.pay >= 1, `bütün mektuplar aynı atışta toplanamıyor ya da fazla dar: pay ${mektuplu.pay}`);
+      dogrula(!hepsiAlindi(oyun.sonUcus), "en kolay atış bütün mektupları zaten topluyor");
+      not += `; mektuplarla pay ${mektuplu.pay}, örnek ${mektuplu.nisan.x}, ${mektuplu.nisan.y}`;
+    }
+    return not;
   });
 });
 

@@ -3,7 +3,7 @@
 import { BOLUMLER } from "./bolumler.js";
 import { Cizer } from "./cizim.js";
 import { Kayit, tarayiciDeposu } from "./kayit.js";
-import { ADIM, GUC_ALTI, GUC_USTU, Oyun, nisanYap, uzunluk, yildiz } from "./mantik.js";
+import { ADIM, GUC_ALTI, GUC_USTU, Oyun, hepsiAlindi, nisanYap, uzunluk, yildiz } from "./mantik.js";
 
 const sec = (secici) => document.querySelector(secici);
 const tuval = sec("#tuval");
@@ -39,11 +39,13 @@ function cizdir() {
       // En çok 0,1 saniye: başka sekmeden dönünce sonda bir anda yolun sonuna sıçramasın.
       kumbara += sonZaman === null ? 0 : Math.min((simdi - sonZaman) / 1000, 0.1);
       sonZaman = simdi;
+      const alinmisti = oyun.ucus.alinan.size;
       while (kumbara >= ADIM && oyun.ucus) {
         oyun.adim();
         kumbara -= ADIM;
       }
       if (!oyun.ucus) atisBitti();
+      else if (oyun.ucus.alinan.size > alinmisti) guncelle(); // yazıdaki mektup sayısı değişti
     }
     cizer.ciz(oyun, nisan());
     if (oyun.ucus) cizdir();
@@ -59,7 +61,7 @@ function firlat(secilen) {
 }
 
 function atisBitti() {
-  if (oyun.kazandi) kayit.bitti(acik.id, oyun.atis);
+  if (oyun.kazandi) kayit.bitti(acik.id, oyun.atis, mektupVar() && hepsiAlindi(oyun.sonUcus));
   guncelle();
   if (oyun.kazandi) sec("#sonraki").focus({ preventScroll: true });
 }
@@ -70,14 +72,16 @@ function secimEkrani() {
   acik = null;
   oyun = null;
   document.title = "Yörünge";
-  const ogeler = BOLUMLER.map(({ id, ad }, i) => {
+  const ogeler = BOLUMLER.map(({ id, ad, mektuplar }, i) => {
     const enIyi = kayit.enIyi(id);
+    let sonuc = enIyi === null ? "Henüz varılmadı" : `${enIyi}. atışta varıldı`;
+    if (enIyi !== null && mektuplar) sonuc += kayit.mektuplular.has(id) ? " · mektuplar tamam" : " · mektuplar eksik";
     const dugme = document.createElement("button");
     dugme.type = "button";
     dugme.append(
       yaziOgesi("sira", i + 1),
       yaziOgesi("ad", ad),
-      yaziOgesi("sonuc", enIyi === null ? "Henüz varılmadı" : `${enIyi}. atışta varıldı`),
+      yaziOgesi("sonuc", sonuc),
       yildizOgesi(enIyi === null ? 0 : yildiz(enIyi)),
     );
     dugme.addEventListener("click", () => { location.hash = id; });
@@ -123,13 +127,26 @@ function guncelle() {
   const { atis, ucus, kazandi } = oyun;
   sec("#atis").textContent = `Atış: ${atis}`;
   sec("#durum").textContent = durumYazisi();
-  sec("#ipucu").textContent = kazandi ? "" : acik.ipucu;
+  sec("#ipucu").textContent = kazandi ? bitisIpucu() : acik.ipucu;
   sec("#kes").disabled = !ucus;
   sec("#sifirla").disabled = atis === 0;
   sec("#oyun-dugmeleri").hidden = kazandi;
   sec("#bitis-dugmeleri").hidden = !kazandi;
   sec("#sonraki").textContent = sonrakiBolum() ? "Sonraki bölüm" : "Bölümlere dön";
   cizdir();
+}
+
+const mektupVar = () => Boolean(acik.mektuplar);
+
+// Mektubu olmayan bölümde boş yazı döner.
+function mektupYazisi({ mektuplar, alinan }) {
+  return mektuplar.length ? ` Mektup: ${alinan.size}/${mektuplar.length}.` : "";
+}
+
+function bitisIpucu() {
+  if (!mektupVar()) return "";
+  if (hepsiAlindi(oyun.sonUcus)) return "Bütün mektuplar yerine ulaştı.";
+  return "Bütün mektupları aynı atışta toplayan bir yol da var.";
 }
 
 function durumYazisi() {
@@ -139,9 +156,10 @@ function durumYazisi() {
     return nisanYazisi(simdiki) + onceki;
   }
   if (cekis) return "Biraz daha çek ya da vazgeçmek için bırak.";
-  if (oyun.ucus) return "Sonda yolda…";
-  if (oyun.kazandi) return `Rasathaneye vardın! ${oyun.atis}. atış ${yildizYazisi(yildiz(oyun.atis))}`;
+  if (oyun.ucus) return `Sonda yolda…${mektupYazisi(oyun.ucus)}`;
+  if (oyun.kazandi) return `Rasathaneye vardın! ${oyun.atis}. atış ${yildizYazisi(yildiz(oyun.atis))}${mektupYazisi(oyun.sonUcus)}`;
   if (oyun.sonUcus) return sonucYazisi(oyun.sonUcus);
+  if (mektupVar()) return `Nişan al ve fırlat. Yol üstünde ${acik.mektuplar.length} mektup var.`;
   return "Nişan al ve fırlat.";
 }
 

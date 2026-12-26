@@ -13,6 +13,7 @@ export const ADIM = 1 / 120;         // sabit zaman adımı (saniye). Ekranın h
 export const EN_COK_ADIM = 14 * 120; // 14 saniye: süre dolması
 export const TASMA = 400;            // sonda haritanın bu kadar dışına çıkarsa kaybolur
 export const SONDA_R = 6;            // sondanın yarıçapı
+export const MEKTUP_R = 24;          // sonda mektuba bu kadar yaklaşınca (artı kendi yarıçapı) onu alır
 export const EN_YAKIN = 15;          // çekim formülündeki uzaklığın alt sınırı (ivmeYaz'a bak)
 
 export const GUC_USTU = 100;         // en uzun nişan oku
@@ -163,6 +164,8 @@ export class Ucus {
     this.adimSayisi = 0;
     this.durum = "ucuyor";
     this.carpilan = null; // çarpınca: hangi gezegen
+    this.mektuplar = bolum.mektuplar ?? []; // mektubu olmayan bölümde boş liste
+    this.alinan = new Set(); // bu atışta alınan mektupların sıra numaraları. Python: set
 
     // Sonda, evin yüzeyinde nişan alınan taraftan kalkar.
     const { ev, hedef } = bolum;
@@ -218,9 +221,17 @@ export class Ucus {
     } else if (this.adimSayisi >= EN_COK_ADIM) {
       this.durum = "sure";
     }
+
+    // Mektuplar yolu hiç etkilemez, yalnızca üzerinden geçildi mi diye bakılır. s, çarpma anına
+    // geri alınmış olabilir; o yüzden bu denetim en sonda: gezegenin arkasındaki mektup alınmaz.
+    this.mektuplar.forEach((m, i) => {
+      if (!this.alinan.has(i) && degmeAni(x1, y1, s.x, s.y, m, MEKTUP_R + SONDA_R) !== null) this.alinan.add(i);
+    });
     this.enYakin = Math.min(this.enYakin, uzunluk(hedef.x - s.x, hedef.y - s.y));
   }
 }
+
+export const hepsiAlindi = ({ mektuplar, alinan }) => alinan.size === mektuplar.length;
 
 // Uçuşu baştan sona (ya da ilk "adimSiniri" adımını) hesaplar ve geçtiği noktaları verir.
 export function yolHesapla(bolum, nisan, adimSiniri = EN_COK_ADIM) {
@@ -277,8 +288,8 @@ export class Oyun {
 
   #bitir(durum) {
     this.izler = [...this.izler, { noktalar: this.iz, durum }].slice(-SAKLANAN_IZ);
-    const { carpilan, enYakin, adimSayisi } = this.ucus;
-    this.sonUcus = { durum, carpilan, enYakin, adimSayisi };
+    const { carpilan, enYakin, adimSayisi, mektuplar, alinan } = this.ucus;
+    this.sonUcus = { durum, carpilan, enYakin, adimSayisi, mektuplar, alinan };
     this.kazandi = durum === "hedef";
     this.ucus = null;
     this.iz = [];

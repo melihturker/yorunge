@@ -7,13 +7,14 @@
 // Bu yüzden PAY'ı ölçüyoruz: isabet eden bir noktanın çevresinde, her yöne kaç birim kaysan da
 // hâlâ isabet eden en büyük kare. Pay 3 ise nişan her yöne 3 birim kayabilir.
 
-import { EN_COK_ADIM, GUC_ALTI, GUC_USTU, Ucus, uzunluk } from "./mantik.js";
+import { EN_COK_ADIM, GUC_ALTI, GUC_USTU, Ucus, hepsiAlindi, uzunluk } from "./mantik.js";
 
 const EN = 2 * GUC_USTU + 1; // tablonun eni: -100 ... +100
 const sira = (x, y) => (y + GUC_USTU) * EN + (x + GUC_USTU);
 
 export function tara(bolum) {
   const isabet = new Uint8Array(EN * EN); // 0 ya da 1: kareli kâğıt (Python: bytearray)
+  const tamIsabet = new Uint8Array(EN * EN); // bütün mektupları da toplayan atışlar
   const sonuclar = { hedef: 0, carpti: 0, kayboldu: 0, sure: 0 };
   let toplam = 0;
 
@@ -25,11 +26,15 @@ export function tara(bolum) {
       while (ucus.durum === "ucuyor" && ucus.adimSayisi < EN_COK_ADIM) ucus.adim();
       toplam++;
       sonuclar[ucus.durum]++;
-      if (ucus.durum === "hedef") isabet[sira(x, y)] = 1;
+      if (ucus.durum === "hedef") {
+        isabet[sira(x, y)] = 1;
+        if (hepsiAlindi(ucus)) tamIsabet[sira(x, y)] = 1;
+      }
     }
   }
 
-  return { toplam, sonuclar, oran: sonuclar.hedef / toplam, ...enGenisYer(isabet) };
+  // mektuplu: aynı ölçüm, ama yalnızca bütün mektupları toplayan atışlar için
+  return { toplam, sonuclar, oran: sonuclar.hedef / toplam, ...enGenisYer(isabet), mektuplu: enGenisYer(tamIsabet) };
 }
 
 // Kareyi halka halka büyütmek yerine: her turda, 8 komşusundan biri bile boş olan noktaları sil

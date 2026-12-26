@@ -2,7 +2,7 @@
 //
 // Buradaki hiçbir şey fiziği etkilemez; yalnızca mantik.js'in sayılarını resme çevirir.
 
-import { ADIM, HARITA, ONIZLEME_ADIMI, gezegenlerSonra, uzunluk, yolHesapla } from "./mantik.js";
+import { ADIM, HARITA, MEKTUP_R, ONIZLEME_ADIMI, gezegenlerSonra, uzunluk, yolHesapla } from "./mantik.js";
 
 const KAGIT = "#f0e6cf";
 const MUREKKEP = "#2a2833";
@@ -60,6 +60,7 @@ export class Cizer {
     c.drawImage(this.zemin, 0, 0);
     c.setTransform(this.yogunluk, 0, 0, this.yogunluk, 0, 0);
 
+    this.#mektuplar(oyun);
     this.#hareketliler(oyun);
 
     // Eski izler: en yenisi en koyu.
@@ -97,6 +98,34 @@ export class Cizer {
       this.#gezegen(this.c, g, this.boyalar.get(g.ad));
       this.#etiket(this.c, g, false);
     }
+  }
+
+  // Uçarken ve varınca alınan mektupların yalnızca soluk izi kalır; nişan alırken hepsi yerindedir.
+  #mektuplar(oyun) {
+    const alinan = oyun.ucus?.alinan ?? (oyun.kazandi ? oyun.sonUcus.alinan : new Set());
+    const { c } = this;
+    (this.bolum.mektuplar ?? []).forEach((m, i) => {
+      const { x, y } = this.ekrana(m.x, m.y);
+      const alan = MEKTUP_R * this.olcek;
+      const en = Math.max(alan * 0.72, 7); // zarfın yarı eni; küçük ekranda da seçilsin
+      const boy = en * 0.68;
+      c.save();
+      c.strokeStyle = MUREKKEP;
+      if (alinan.has(i)) c.globalAlpha = 0.25;
+      else {
+        c.fillStyle = "#fffaf0";
+        c.fillRect(x - en, y - boy, 2 * en, 2 * boy);
+      }
+      c.lineWidth = 1.5;
+      c.lineJoin = "round";
+      c.beginPath();
+      c.rect(x - en, y - boy, 2 * en, 2 * boy);
+      c.moveTo(x - en, y - boy); // zarfın kapağı
+      c.lineTo(x, y + boy * 0.15);
+      c.lineTo(x + en, y - boy);
+      c.stroke();
+      c.restore();
+    });
   }
 
   #hayalet(g) {
