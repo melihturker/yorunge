@@ -2,7 +2,7 @@
 //
 // Buradaki hiçbir şey fiziği etkilemez; yalnızca mantik.js'in sayılarını resme çevirir.
 
-import { HARITA, ONIZLEME_ADIMI, uzunluk, yolHesapla } from "./mantik.js";
+import { ADIM, HARITA, ONIZLEME_ADIMI, gezegenlerSonra, uzunluk, yolHesapla } from "./mantik.js";
 
 const KAGIT = "#f0e6cf";
 const MUREKKEP = "#2a2833";
@@ -20,13 +20,14 @@ export class Cizer {
   constructor(tuval) {
     this.tuval = tuval;
     this.c = tuval.getContext("2d");
-    this.zemin = document.createElement("canvas"); // hiç değişmeyen resim: kâğıt, gezegenler, hedef
+    this.zemin = document.createElement("canvas"); // hiç değişmeyen resim: kâğıt, duran gezegenler, hedef
     this.en = 0;
     this.boy = 0;
   }
 
   bolumKur(bolum) {
     this.bolum = bolum;
+    this.boyalar = new Map(bolum.gezegenler.map((g, i) => [g.ad, BOYALAR[i % BOYALAR.length]]));
     this.boyutlandir();
   }
 
@@ -59,6 +60,8 @@ export class Cizer {
     c.drawImage(this.zemin, 0, 0);
     c.setTransform(this.yogunluk, 0, 0, this.yogunluk, 0, 0);
 
+    this.#hareketliler(oyun);
+
     // Eski izler: en yenisi en koyu.
     oyun.izler.forEach(({ noktalar, durum }, i) => {
       const yas = oyun.izler.length - 1 - i; // 0 = en yeni
@@ -77,6 +80,38 @@ export class Cizer {
   }
 
   // ---------- Hareketli parçalar ----------
+
+  // Uçarken gezegenlerin o anki yeri, varınca varış anındaki yeri, nişan alırken başlangıç yeri.
+  #hareketliler(oyun) {
+    if (!this.bolum.gezegenler.some((g) => g.tur)) return;
+    const { ucus, kazandi, sonUcus } = oyun;
+    const gezegenler = ucus ? ucus.gezegenler : gezegenlerSonra(this.bolum, kazandi ? sonUcus.adimSayisi : 0);
+    // Iskalayan atışın bittiği anda gezegenler neredeydi? Boş çemberle göster, yoksa çarpı işareti
+    // boşlukta duruyormuş gibi görünür.
+    if (!ucus && !kazandi && sonUcus) {
+      for (const g of gezegenlerSonra(this.bolum, sonUcus.adimSayisi)) if (g.tur) this.#hayalet(g);
+    }
+    for (const g of gezegenler) {
+      if (!g.tur) continue;
+      this.#halkalar(this.c, g);
+      this.#gezegen(this.c, g, this.boyalar.get(g.ad));
+      this.#etiket(this.c, g, false);
+    }
+  }
+
+  #hayalet(g) {
+    const { c } = this;
+    const { x, y } = this.ekrana(g.x, g.y);
+    c.save();
+    c.strokeStyle = KALEM;
+    c.globalAlpha = 0.6;
+    c.lineWidth = 1.2;
+    c.setLineDash([3, 4]);
+    c.beginPath();
+    c.arc(x, y, g.r * this.olcek, 0, TAM_TUR);
+    c.stroke();
+    c.restore();
+  }
 
   #iz(noktalar, saydamlik, kalinlik) {
     const { c } = this;
@@ -176,12 +211,48 @@ export class Cizer {
     this.#cizelge(c);
     this.#yildizlar(c);
     const { ev, hedef, gezegenler } = this.bolum;
-    for (const g of [ev, ...gezegenler]) this.#halkalar(c, g);
+    const duranlar = gezegenler.filter((g) => !g.tur); // hareketliler her karede ayrıca çizilir
+    for (const g of [ev, ...duranlar]) this.#halkalar(c, g);
+    this.#turlar(c);
     this.#hedef(c, hedef);
     this.#gezegen(c, ev, KAGIT);
-    gezegenler.forEach((g, i) => this.#gezegen(c, g, BOYALAR[i % BOYALAR.length]));
+    for (const g of duranlar) this.#gezegen(c, g, this.boyalar.get(g.ad));
     this.#etiket(c, hedef, true);
-    for (const g of [ev, ...gezegenler]) this.#etiket(c, g, false);
+    for (const g of [ev, ...duranlar]) this.#etiket(c, g, false);
+  }
+
+  // Hareketli gezegenlerin yolu. Oklar bir saniye arayla durur ve gidiş yönünü gösterir:
+  // araları açıksa gezegen hızlıdır, üçüncü ok kalkıştan üç saniye sonraki yeridir.
+  #turlar(c) {
+    c.save();
+    c.strokeStyle = MUREKKEP;
+    c.fillStyle = MUREKKEP;
+    c.lineWidth = 1;
+    const birSaniye = Math.round(1 / ADIM);
+    for (const g of this.bolum.gezegenler) {
+      if (!g.tur) continue;
+      const m = this.ekrana(g.tur.x, g.tur.y);
+      c.globalAlpha = 0.55;
+      c.setLineDash([7, 5]);
+      c.beginPath();
+      c.arc(m.x, m.y, uzunluk(g.x - g.tur.x, g.y - g.tur.y) * this.olcek, 0, TAM_TUR);
+      c.stroke();
+      c.setLineDash([]);
+      c.globalAlpha = 1;
+      for (let saniye = 1; saniye < g.tur.sure; saniye++) {
+        const yer = gezegenlerSonra(this.bolum, saniye * birSaniye).find((h) => h.ad === g.ad);
+        const boy = uzunluk(yer.x - yer.eskiX, yer.y - yer.eskiY);
+        const yx = (yer.x - yer.eskiX) / boy; // son adımdaki gidiş yönü
+        const yy = (yer.y - yer.eskiY) / boy;
+        const { x, y } = this.ekrana(yer.x, yer.y);
+        c.beginPath();
+        c.moveTo(x + yx * 6, y + yy * 6);
+        c.lineTo(x - yx * 4 - yy * 4, y - yy * 4 + yx * 4);
+        c.lineTo(x - yx * 4 + yy * 4, y - yy * 4 - yx * 4);
+        c.fill();
+      }
+    }
+    c.restore();
   }
 
   // Atlasın soluk kareleri. Haritanın dışına da taşar, geniş ekran boş kalmaz.

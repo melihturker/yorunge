@@ -11,6 +11,8 @@ Kütüphane ve derleme adımı yok: yalnızca HTML, CSS, JavaScript ve Canvas.
   Gökyüzünün herhangi bir yerinden başlayabilirsin. Vazgeçmek için başladığın yere dönüp bırak.
 - Noktalı çizgi yolun yalnızca başını gösterir. Gerisini önceki atışlarının izine bakarak sen bulursun.
 - Gezegenlerin çevresindeki noktalı halkalar çekimlerini gösterir: halkası geniş olan daha ağırdır.
+- Kesik çizgili bir yolun üstünde duran gezegenler hareketlidir. Sonda kalkınca dönmeye başlarlar; yoldaki oklar
+  birer saniye arayla nerede olacaklarını gösterir. Iskalarsan kırmızı kesik çember, atış bittiğinde gezegenin nerede olduğunu gösterir.
 - Gezegene çarpmak, haritadan çok uzaklaşmak ve 14 saniyenin dolması atışı bitirir. Atış hakkın sınırsız.
 - 1. atışta varırsan ★★★, 2. ya da 3. atışta ★★, sonrasında ★. En iyi sonucun tarayıcında saklanır.
 
@@ -67,6 +69,10 @@ Newton'un yerçekimi: ivme = çekim / uzaklık². İvme sürekli değiştiği i�
 sayılı bir oktur ve hesapta yalnızca her cihazda aynı sonucu veren işlemler (dört işlem ve karekök) kullanılır.
 Nişan çizgisi, uçuş ve çözücü aynı kodu çalıştırır.
 
+**Hareketli gezegenler.** Sonda kalkınca harekete geçerler, bu yüzden aynı nişan her zaman aynı yolu verir. Her adımda
+sabit bir açıyla döndürülürler; açının kosinüsü ve sinüsü de `Math.cos` ile değil dört işlemle bulunur. Çarpma, sondanın
+gezegene *göre* hareketine bakılarak denetlenir: gezegen sondaya doğru gelirken de arada adım kaçmaz.
+
 **Hesap patlamasın.** Çekim formülündeki uzaklığın bir alt sınırı var; çarpma da yalnızca adımın sonunda değil,
 adım boyunca denetlenir. Böylece hızlı sonda gezegenin içinden atlayamaz.
 
@@ -76,8 +82,15 @@ Sunucu çalışırken <http://localhost:8000/test.html> adresini aç. Testler ta
 
 Çözücü her bölümde olası yaklaşık 31 bin atışın hepsini dener ve iki şey ölçer: kaçının isabet ettiğini ve **payı**,
 yani nişanın her yöne kaç birim kayıp hâlâ isabet edebildiğini. Payı 2'nin altında kalan bölüm testten geçmez.
+Hareketli bölümlerde bir şart daha var: gezegenler dursaydı bulunan atış tutmamalı, yoksa hareket yalnızca süs olur.
 
 ## Yeni bölüm eklemek
 
 `js/bolumler.js` dosyasına bir blok ekle, sonra `test.html` sayfasını aç. Testler bölümün çözülüp çözülmediğini,
-payını ve çalışan bir örnek nişanı yazar.
+payını ve çalışan bir örnek nişanı yazar. Bir gezegeni hareketlendirmek için ona `tur` ekle:
+
+```js
+{ ad: "Çekirdek", x: 405, y: 647, r: 42, cekim: 4_500_000, tur: { x: 500, y: 460, sure: 6, yon: -1 } }
+```
+
+`tur` içindeki `x` ve `y` dönüşün merkezi, `sure` bir turun saniyesi, `yon` ise 1 (saat yönü) ya da -1'dir.

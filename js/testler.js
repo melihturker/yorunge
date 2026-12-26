@@ -6,7 +6,7 @@ import { enGenisYer, tara } from "./cozucu.js";
 import { Kayit } from "./kayit.js";
 import {
   ADIM, EN_COK_ADIM, EN_YAKIN, GUC_ALTI, GUC_USTU, HARITA, ONIZLEME_ADIMI, Oyun, SONDA_R, Ucus,
-  cekenler, degmeAni, ivmeYaz, nisanYap, uzunluk, verletAdimi, yildiz, yolHesapla,
+  cekenler, degmeAni, gezegenleriIlerlet, gezegenlerSonra, ivmeYaz, nisanYap, uzunluk, verletAdimi, yildiz, yolHesapla,
 } from "./mantik.js";
 
 const testler = [];
@@ -208,6 +208,47 @@ test("Bu cihaz da herkesle aynı yolu hesaplıyor", () => {
   esit([s.x, s.y], [828.3869239806546, 426.91002974688513]);
 });
 
+// ---------- Hareketli gezegenler ----------
+
+const DONEN = { ad: "Dönen", x: 500, y: 620, r: 40, cekim: 5_000_000, tur: { x: 500, y: 740, sure: 5, yon: -1 } };
+
+test("Dönen gezegen merkeze hep aynı uzaklıkta kalır ve bir turda başa döner", () => {
+  const bolum = bolumYap({ gezegenler: [DONEN] });
+  const [, ceyrek] = gezegenlerSonra(bolum, 150); // 5 saniyelik turun çeyreği
+  dogrula(uzunluk(ceyrek.x - 380, ceyrek.y - 740) < 1e-4, `çeyrek turda ${ceyrek.x}, ${ceyrek.y}`);
+  const [, tam] = gezegenlerSonra(bolum, 600);
+  dogrula(uzunluk(tam.x - 500, tam.y - 620) < 1e-4, `tam turda ${tam.x}, ${tam.y}`);
+  const [, son] = gezegenlerSonra(bolum, EN_COK_ADIM);
+  dogrula(Math.abs(uzunluk(son.x - 500, son.y - 740) - 120) < 1e-9, "merkeze uzaklığı değişti");
+});
+
+test("Gezegenler her atışta aynı yerden başlar", () => {
+  const bolum = bolumYap({ gezegenler: [DONEN] });
+  const once = JSON.stringify(bolum);
+  const nisan = { x: 45, y: -10 };
+  const ilk = yolHesapla(bolum, nisan).noktalar;
+  esit(yolHesapla(bolum, nisan).noktalar, ilk, "ikinci atış:");
+  esit(JSON.stringify(bolum), once, "bölüm verisi:");
+});
+
+test("Hızlı dönen gezegen sondanın içinden atlayamaz", () => {
+  // Gezegen bir adımda 105 birim gidiyor ve adım sonlarında sondanın yolunun hep 52 birim uzağında.
+  // Yalnızca adım sonlarına baksaydık hiç çarpmazdı.
+  const aci = (7.5 * Math.PI) / 180;
+  const hizli = {
+    ad: "Hızlı", x: 600 + 400 * Math.cos(aci), y: 500 + 400 * Math.sin(aci), r: 20, cekim: 0,
+    tur: { x: 600, y: 500, sure: 0.2, yon: 1 },
+  };
+  const { ucus } = yolHesapla(bolumYap({ gezegenler: [hizli] }), { x: 12, y: 0 });
+  esit([ucus.durum, ucus.carpilan?.ad], ["carpti", "Hızlı"]);
+});
+
+test("Dönen gezegenle de her cihaz aynı yolu hesaplıyor", () => {
+  // Beklenen sayılar yine Python'da ayrıca hesaplandı.
+  const { s } = yolHesapla(bolumYap({ gezegenler: [DONEN] }), { x: 55, y: -20 }, 300).ucus;
+  esit([s.x, s.y], [811.1799308718777, 392.8580727154896]);
+});
+
 // ---------- Oyun ----------
 
 test("Atış sayılır, iz kalır, isabet bölümü bitirir", () => {
@@ -270,6 +311,24 @@ test("Bölümlerin verisi düzgün", () => {
   }
 });
 
+test("Hareketli gezegenler uçuş boyunca hiçbir şeye değmez ve haritada kalır", () => {
+  for (const bolum of BOLUMLER.filter((b) => b.gezegenler.some((g) => g.tur))) {
+    const gezegenler = cekenler(bolum);
+    for (let adim = 0; adim <= EN_COK_ADIM; adim++) {
+      for (const g of gezegenler) {
+        if (!g.tur) continue;
+        const icinde = g.x - g.r >= 0 && g.y - g.r >= 0 && g.x + g.r <= HARITA && g.y + g.r <= HARITA;
+        dogrula(icinde, `${bolum.ad}: ${g.ad} ${adim}. adımda haritadan taşıyor`);
+        for (const d of [bolum.hedef, ...gezegenler]) {
+          const bosluk = d === g ? 1 : uzunluk(g.x - d.x, g.y - d.y) - g.r - d.r;
+          dogrula(bosluk > 0, `${bolum.ad}: ${g.ad} ${adim}. adımda ${d.ad} ile çarpışıyor`);
+        }
+      }
+      gezegenleriIlerlet(gezegenler);
+    }
+  }
+});
+
 test("En geniş yer doğru bulunur", () => {
   const en = 2 * GUC_USTU + 1;
   const tablo = new Uint8Array(en * en);
@@ -289,20 +348,31 @@ BOLUMLER.forEach((bolum, i) => {
     while (oyun.ucus) oyun.adim();
     dogrula(oyun.kazandi, "çözücünün atışı oyunda tutmadı");
     // İlk bölümden sonra doğrudan hedefe nişan almak yetmemeli, yoksa yerçekimi süs olur.
-    if (i > 0) dogrula(!duzAtisTutuyor(bolum), "hedefe dümdüz atış tutuyor");
+    // Hareketli bölümde dönen gezegenin arasından düz geçmek de bir zamanlama çözümüdür; orada
+    // güçlerin en çok onda birinde tutmasına izin var.
+    const hareketli = bolum.gezegenler.some((g) => g.tur);
+    const duz = duzIsabet(bolum);
+    if (i > 0) dogrula(duz <= (hareketli ? 9 : 0), `hedefe dümdüz atış ${duz} ayrı güçte tutuyor`);
+    // Gezegenler dursaydı aynı atış tutmamalı, yoksa hareket yalnızca süs olur.
+    if (hareketli) {
+      const donmus = { ...bolum, gezegenler: bolum.gezegenler.map((g) => ({ ...g, tur: undefined })) };
+      dogrula(yolHesapla(donmus, nisan).ucus.durum !== "hedef", "gezegenler dursa da aynı atış tutuyor");
+    }
     return `isabet %${(oran * 100).toFixed(1)}, pay ${pay}, örnek ${nisan.x}, ${nisan.y}`;
   });
 });
 
-function duzAtisTutuyor(bolum) {
+// Doğrudan hedefe bakan atış 90 güçten kaçında tutuyor?
+function duzIsabet(bolum) {
+  let isabet = 0;
   const dx = bolum.hedef.x - bolum.ev.x;
   const dy = bolum.hedef.y - bolum.ev.y;
   const boy = uzunluk(dx, dy);
   for (let guc = GUC_ALTI + 1; guc <= GUC_USTU; guc++) {
     const nisan = nisanYap((dx / boy) * guc, (dy / boy) * guc);
-    if (nisan && yolHesapla(bolum, nisan).ucus.durum === "hedef") return true;
+    if (nisan && yolHesapla(bolum, nisan).ucus.durum === "hedef") isabet++;
   }
-  return false;
+  return isabet;
 }
 
 // ---------- Çizim ----------

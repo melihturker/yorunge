@@ -6,6 +6,8 @@
 //   x, y    0-1000 arası, y aşağı doğru artar
 //   r       yarıçap
 //   cekim   yerçekimi gücü (G·M). r'den bağımsızdır: küçük ama ağır gezegen olabilir
+//   tur     yalnızca hareketli gezegende: { x, y, sure, yon }. Gezegen (x, y) noktasının çevresinde
+//           sure saniyede bir tur atar; yon 1 saat yönü, -1 tersi. Gezegenin kendi x, y'si kalkış anındaki yeridir
 //
 // Değiştirdikten sonra test.html'i aç: çözücü bölümün çözülüp çözülmediğini ve payını söyler.
 
@@ -61,6 +63,38 @@ export const BOLUMLER = [
       { ad: "Kor", x: 430, y: 390, r: 80, cekim: 9_500_000 },
       { ad: "Ayaz", x: 630, y: 640, r: 80, cekim: 4_000_000 },
       { ad: "Çakıl", x: 590, y: 370, r: 36, cekim: 1_000_000 },
+    ],
+  },
+  {
+    id: "bekci",
+    ad: "Bekçi",
+    ipucu: "Bekçi, sonda kalkınca dönmeye başlar. Oklar birer saniye arayla nerede olacağını gösterir.",
+    ev: ev(160, 820),
+    hedef: { ad: "Rasathane", x: 700, y: 310, r: 62 },
+    gezegenler: [
+      { ad: "Bekçi", x: 755, y: 481, r: 60, cekim: 8_000_000, tur: { x: 700, y: 310, sure: 7, yon: 1 } },
+    ],
+  },
+  {
+    id: "donme-dolap",
+    ad: "Dönme Dolap",
+    ipucu: "İkisi karşılıklı döner. Vardığın anda nerede olacaklarını düşün; hız burada zamanlamadır.",
+    ev: ev(500, 910),
+    hedef: { ad: "Rasathane", x: 500, y: 110, r: 66 },
+    gezegenler: [
+      { ad: "Güz", x: 583, y: 650, r: 58, cekim: 4_500_000, tur: { x: 500, y: 490, sure: 7, yon: -1 } },
+      { ad: "Bahar", x: 417, y: 330, r: 58, cekim: 4_500_000, tur: { x: 500, y: 490, sure: 7, yon: -1 } },
+    ],
+  },
+  {
+    id: "uydu",
+    ad: "Uydu",
+    ipucu: "Yolunu şimdi kapatan şey, sen oraya varana kadar çekilmiş olabilir.",
+    ev: ev(110, 600),
+    hedef: { ad: "Rasathane", x: 880, y: 420, r: 62 },
+    gezegenler: [
+      { ad: "Kiraz", x: 500, y: 460, r: 85, cekim: 6_500_000 },
+      { ad: "Çekirdek", x: 405, y: 647, r: 42, cekim: 4_500_000, tur: { x: 500, y: 460, sure: 6, yon: -1 } },
     ],
   },
 ];

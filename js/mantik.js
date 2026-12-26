@@ -110,10 +110,50 @@ export function degmeAni(x1, y1, x2, y2, cember, yaricap) {
   return t <= 1 ? t : null;
 }
 
-// ---------- Uçuş ----------
+// ---------- Hareketli gezegenler ----------
+// Bölümde "tur" yazan gezegen bir merkezin çevresinde döner: tur: { x, y, sure, yon }.
+// Gezegenler sonda KALKINCA harekete geçer, nişan alırken başlangıç yerlerinde bekler. Böylece aynı
+// nişan her zaman aynı yolu verir ve önceki atışın izi bir sonrakini düzeltmeye yarar.
+//
+// Bir noktayı merkezin çevresinde a açısı kadar döndürmek:
+//   yeni x = x·cos a - y·sin a      yeni y = x·sin a + y·cos a
+// Her adımda aynı küçük açıyla döndürüyoruz. cos ve sin'i Math'ten almıyoruz (dosyanın başına bak);
+// t = tan(a/2) bilinince ikisi de dört işlemle bulunur:
+//   cos a = (1 - t²) / (1 + t²)     sin a = 2t / (1 + t²)
+// Bu ikisinin kareleri toplamı her zaman 1'dir, yani gezegen dönerken merkeze yaklaşıp uzaklaşmaz.
+function donusOku({ sure, yon }) {
+  const yarimAci = (Math.PI * ADIM) / sure;            // a/2: tam tur 2π, bir turda sure/ADIM adım var
+  const t = yon * (yarimAci + (yarimAci * yarimAci * yarimAci) / 3); // küçük açıda tan(h) ≈ h + h³/3
+  return { cos: (1 - t * t) / (1 + t * t), sin: (2 * t) / (1 + t * t) };
+}
 
-// Yerçekimi olan her şey: sondanın kalktığı gezegen de çeker.
-export const cekenler = (bolum) => [bolum.ev, ...bolum.gezegenler];
+// Yerçekimi olan her şey: sondanın kalktığı gezegen de çeker. Bölüm verisi hiç değişmesin diye
+// hareketli gezegenlerin kopyasını veriyoruz; duranların kopyasına gerek yok.
+export const cekenler = (bolum) => [bolum.ev, ...bolum.gezegenler].map((g) => (
+  g.tur ? { ...g, eskiX: g.x, eskiY: g.y, donus: donusOku(g.tur) } : g
+));
+
+// Hareketli gezegenleri bir adım ilerletir. Önceki yerleri çarpma denetimi için saklanır.
+export function gezegenleriIlerlet(gezegenler) {
+  for (const g of gezegenler) {
+    if (!g.tur) continue;
+    const x = g.x - g.tur.x; // merkezden gezegene ok
+    const y = g.y - g.tur.y;
+    g.eskiX = g.x;
+    g.eskiY = g.y;
+    g.x = g.tur.x + x * g.donus.cos - y * g.donus.sin;
+    g.y = g.tur.y + x * g.donus.sin + y * g.donus.cos;
+  }
+}
+
+// Gezegenlerin kalkıştan "adim" adım sonraki yerleri: çizim ve testler için.
+export function gezegenlerSonra(bolum, adim) {
+  const gezegenler = cekenler(bolum);
+  for (let i = 0; i < adim; i++) gezegenleriIlerlet(gezegenler);
+  return gezegenler;
+}
+
+// ---------- Uçuş ----------
 
 // Tek bir atış. durum: "ucuyor", "hedef", "carpti", "kayboldu" ya da "sure".
 export class Ucus {
@@ -147,6 +187,9 @@ export class Ucus {
     const { hedef } = this.bolum;
     const x1 = s.x;
     const y1 = s.y;
+    // Önce gezegenler: Verlet, çekimi adımın SONUNDAKİ yerlere göre hesaplar. Adımın başındaki
+    // çekim ise bir önceki adımdan s.ax, s.ay içinde zaten duruyor.
+    gezegenleriIlerlet(this.gezegenler);
     verletAdimi(s, this.gezegenler, ADIM);
     this.adimSayisi++;
 
@@ -154,7 +197,11 @@ export class Ucus {
     let ilk = degmeAni(x1, y1, s.x, s.y, hedef, hedef.r);
     if (ilk !== null) this.durum = "hedef";
     for (const g of this.gezegenler) {
-      const an = degmeAni(x1, y1, s.x, s.y, g, g.r + SONDA_R);
+      // Gezegen de kıpırdadıysa sondanın hareketine GEZEGENDEN bakarız: gezegen duruyormuş gibi olur,
+      // onun kayması sondanın başlangıcına eklenir. (Yan yana iki trenden birinden öbürüne bakmak gibi.)
+      const kaymaX = g.tur ? g.x - g.eskiX : 0;
+      const kaymaY = g.tur ? g.y - g.eskiY : 0;
+      const an = degmeAni(x1 + kaymaX, y1 + kaymaY, s.x, s.y, g, g.r + SONDA_R);
       if (an !== null && (ilk === null || an < ilk)) {
         ilk = an;
         this.durum = "carpti";
@@ -230,7 +277,8 @@ export class Oyun {
 
   #bitir(durum) {
     this.izler = [...this.izler, { noktalar: this.iz, durum }].slice(-SAKLANAN_IZ);
-    this.sonUcus = { durum, carpilan: this.ucus.carpilan, enYakin: this.ucus.enYakin };
+    const { carpilan, enYakin, adimSayisi } = this.ucus;
+    this.sonUcus = { durum, carpilan, enYakin, adimSayisi };
     this.kazandi = durum === "hedef";
     this.ucus = null;
     this.iz = [];
