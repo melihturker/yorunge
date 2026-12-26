@@ -1,0 +1,66 @@
+// bolumler.js — Bölümler: yalnızca veri, hiç kural yok. Yeni bölüm eklemek için bir blok daha yaz.
+//
+//   id      adreste ve kayıtta kullanılır; sonradan DEĞİŞTİRME, yoksa oyuncunun ilerlemesi kaybolur
+//   ev      sondanın kalktığı gezegen
+//   hedef   varılacak rasathane; r büyüdükçe kolaylaşır
+//   x, y    0-1000 arası, y aşağı doğru artar
+//   r       yarıçap
+//   cekim   yerçekimi gücü (G·M). r'den bağımsızdır: küçük ama ağır gezegen olabilir
+//
+// Değiştirdikten sonra test.html'i aç: çözücü bölümün çözülüp çözülmediğini ve payını söyler.
+
+const ev = (x, y) => ({ ad: "Yuva", x, y, r: 34, cekim: 500_000 }); // 500_000: alt çizgi yalnızca okunsun diye
+
+export const BOLUMLER = [
+  {
+    id: "ilk-mektup",
+    ad: "İlk Mektup",
+    ipucu: "Gökyüzünde bir yere bas, geriye çek ve bırak. Sonda çektiğin yönün tersine gider.",
+    ev: ev(220, 700),
+    hedef: { ad: "Rasathane", x: 740, y: 340, r: 75 },
+    gezegenler: [{ ad: "Kestane", x: 700, y: 710, r: 62, cekim: 2_500_000 }],
+  },
+  {
+    id: "golgede",
+    ad: "Gölgede",
+    ipucu: "Rasathane gezegenin arkasında. Yanından geç, yolunu bükmeyi gezegene bırak.",
+    ev: ev(150, 560),
+    hedef: { ad: "Rasathane", x: 830, y: 480, r: 58 },
+    gezegenler: [{ ad: "Bakır", x: 540, y: 460, r: 85, cekim: 9_500_000 }],
+  },
+  {
+    id: "s-harfi",
+    ad: "S Harfi",
+    ipucu: "Yolun önce bir yana, sonra öbür yana bükülür. Hızlı sonda az, yavaş sonda çok bükülür.",
+    ev: ev(500, 890),
+    hedef: { ad: "Rasathane", x: 500, y: 120, r: 72 },
+    gezegenler: [
+      { ad: "İncir", x: 390, y: 710, r: 75, cekim: 6_500_000 },
+      { ad: "Yosun", x: 630, y: 310, r: 75, cekim: 9_000_000 },
+    ],
+  },
+  {
+    id: "set",
+    ad: "Set",
+    ipucu: "Gezegenlerin arasından geçilmez. Ağır Ayva'nın ucundan dolan, seni arkaya o döndürsün.",
+    ev: ev(340, 800),
+    hedef: { ad: "Rasathane", x: 300, y: 190, r: 70 },
+    gezegenler: [
+      { ad: "Tortu", x: 70, y: 500, r: 65, cekim: 500_000 },
+      { ad: "Fındık", x: 225, y: 500, r: 82, cekim: 1_000_000 },
+      { ad: "Ayva", x: 400, y: 500, r: 85, cekim: 12_000_000 },
+    ],
+  },
+  {
+    id: "bogaz",
+    ad: "Boğaz",
+    ipucu: "Kor, Ayaz'dan çok daha ağır. Aradan geçerken seni kendine çekecek; nişanını ona göre kaydır.",
+    ev: ev(140, 850),
+    hedef: { ad: "Rasathane", x: 820, y: 200, r: 70 },
+    gezegenler: [
+      { ad: "Kor", x: 430, y: 390, r: 80, cekim: 9_500_000 },
+      { ad: "Ayaz", x: 630, y: 640, r: 80, cekim: 4_000_000 },
+      { ad: "Çakıl", x: 590, y: 370, r: 36, cekim: 1_000_000 },
+    ],
+  },
+];

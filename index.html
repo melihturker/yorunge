@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f0e6cf">
+  <meta name="description" content="Sondayı fırlat, gezegenlerin çekimiyle yolunu bük, rasathaneye ulaş. Tarayıcıda oynanan fizik oyunu.">
+  <title>Yörünge</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23f0e6cf'/><circle cx='19' cy='20' r='6' fill='%23dcb878' stroke='%232a2833' stroke-width='2'/><path d='M4 28C4 12 12 6 27 7' fill='none' stroke='%23b5342a' stroke-width='3' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="stil.css">
+</head>
+<body>
+  <!-- 1. ekran: bölüm seçme. Düğmeleri oyun.js oluşturur -->
+  <main id="secim">
+    <h1>Yörünge</h1>
+    <p>Sondayı fırlat, yolunu gezegenlere büktür, rasathaneye ulaş.</p>
+    <ol id="bolumler"></ol>
+  </main>
+
+  <!-- 2. ekran: oyun -->
+  <main id="oyun" hidden>
+    <header>
+      <button id="geri-don" type="button" title="Kısayol: Esc">← Bölümler</button>
+      <h2 id="bolum-adi"></h2>
+      <p id="atis"></p>
+    </header>
+
+    <div id="gokyuzu">
+      <!-- tabindex: Canvas'ın klavyeyle seçilebilmesini sağlar -->
+      <canvas id="tuval" tabindex="0" role="application"
+        aria-label="Gökyüzü haritası. Sürükleyerek ya da ok tuşlarıyla nişan al, Enter ile fırlat." aria-describedby="ipucu"></canvas>
+    </div>
+
+    <footer>
+      <!-- aria-live: yazı değişince ekran okuyucu yeni halini söyler -->
+      <p id="durum" aria-live="polite"></p>
+      <p id="ipucu"></p>
+      <div id="oyun-dugmeleri" class="dugmeler">
+        <button id="kes" type="button" title="Kısayol: K">Atışı kes</button>
+        <button id="sifirla" type="button" title="Kısayol: R">Baştan başla</button>
+      </div>
+      <div id="bitis-dugmeleri" class="dugmeler" hidden>
+        <button id="tekrar" type="button">Tekrar oyna</button>
+        <button id="sonraki" type="button" class="ana"></button>
+      </div>
+    </footer>
+  </main>
+
+  <noscript>Bu oyun için JavaScript açık olmalı.</noscript>
+  <!-- type="module": dosyaların birbirini import edebilmesini sağlar -->
+  <script type="module" src="js/oyun.js"></script>
+</body>
+</html>

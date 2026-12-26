@@ -1,0 +1,128 @@
+/* Yörünge — eski gök atlası görünümü */
+
+:root {
+  --kagit: #f0e6cf;
+  --kagit-acik: #f8f1e0;
+  --murekkep: #2a2833;
+  --soluk: #5d5663;
+  --kalem: #b5342a;
+}
+
+* { box-sizing: border-box; }
+
+/* hidden, aşağıdaki display kurallarından güçlü olsun */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--kagit);
+  color: var(--murekkep);
+  font: 1rem/1.45 Georgia, "Times New Roman", serif;
+}
+
+h1, h2, p { margin: 0; }
+
+button {
+  min-height: 44px; /* parmakla rahat basılsın */
+  padding: .5rem 1rem;
+  border: 1.5px solid var(--murekkep);
+  border-radius: 2px;
+  background: var(--kagit-acik);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover:not(:disabled) { background: #fff; }
+button:disabled { opacity: .4; cursor: default; }
+button.ana { background: var(--murekkep); color: var(--kagit-acik); }
+button.ana:hover { background: #000; }
+:focus-visible { outline: 3px solid var(--kalem); outline-offset: 2px; }
+
+/* ---------- Bölüm seçme ---------- */
+
+#secim {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: max(2rem, env(safe-area-inset-top)) 1rem 2rem;
+}
+h1 { font-size: clamp(2.6rem, 12vw, 4rem); font-weight: 400; line-height: 1.1; }
+
+#bolumler { margin: 1.5rem 0 0; padding: 0; list-style: none; border-top: 1.5px solid var(--murekkep); }
+#bolumler button {
+  display: grid;
+  grid-template: "sira ad yildiz" "sira sonuc yildiz" / 2.5rem 1fr auto;
+  align-items: center;
+  width: 100%;
+  padding: .7rem .5rem;
+  border: 0;
+  border-bottom: 1px solid var(--murekkep);
+  background: none;
+  text-align: left;
+}
+#bolumler button:hover { background: var(--kagit-acik); }
+.sira { grid-area: sira; font-size: 1.6rem; font-style: italic; color: var(--kalem); }
+.ad { grid-area: ad; font-size: 1.15rem; }
+.sonuc { grid-area: sonuc; font-size: .9rem; color: var(--soluk); }
+.yildiz { grid-area: yildiz; font-size: 1.3rem; color: var(--kalem); }
+
+/* ---------- Oyun ---------- */
+
+/* dvh: telefonda adres çubuğu açılıp kapanınca da ekranın gerçek boyu */
+#oyun {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+}
+#oyun header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: .5rem;
+  padding: max(.4rem, env(safe-area-inset-top)) .6rem .4rem;
+  border-bottom: 1.5px solid var(--murekkep);
+}
+#geri-don { justify-self: start; padding: .4rem .7rem; }
+#bolum-adi { font-size: 1.2rem; font-weight: 400; font-style: italic; text-align: center; }
+#atis { justify-self: end; }
+
+#gokyuzu { position: relative; overflow: hidden; }
+#tuval {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none; /* parmak sürüklenince sayfa kaymasın, olaylar oyuna gelsin */
+  user-select: none;
+  -webkit-user-select: none;
+}
+#tuval:active { cursor: grabbing; }
+/* İnce ve mürekkep renginde: kırmızı yalnızca sondanın izi olsun. */
+#tuval:focus-visible { outline: 2px dashed var(--murekkep); outline-offset: -5px; }
+
+#oyun footer {
+  display: grid;
+  justify-items: center;
+  gap: .25rem;
+  padding: .6rem .8rem max(.7rem, env(safe-area-inset-bottom));
+  border-top: 1.5px solid var(--murekkep);
+  text-align: center;
+}
+/* Yazı uzayıp kısalınca gökyüzü zıplamasın diye iki satırlık yer hep ayrılı. */
+#durum { display: grid; place-content: center; min-height: 2.9em; text-wrap: balance; }
+#ipucu { display: grid; place-content: center; min-height: 2.9em; font-size: .92rem; color: var(--soluk); text-wrap: balance; }
+.dugmeler { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: .3rem; }
+
+@media (min-width: 48rem) {
+  #durum, #ipucu { min-height: 1.5em; }
+}
+
+/* Yan tutulan telefon: yazılar alta değil sağa, gökyüzüne yükseklik kalsın. */
+@media (max-height: 32rem) and (orientation: landscape) {
+  #oyun { grid-template: "ust yan" auto "gok yan" minmax(0, 1fr) / minmax(0, 1fr) 15rem; }
+  #oyun header { grid-area: ust; }
+  #gokyuzu { grid-area: gok; }
+  #oyun footer { grid-area: yan; align-content: center; border-top: 0; border-left: 1.5px solid var(--murekkep); }
+}
